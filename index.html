@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>JS Minifier</title>
+<style>
+  #dropArea {
+    border: 2px dashed #666;
+    padding: 40px;
+    text-align: center;
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  textarea { width: 100%; height: 150px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<div id="dropArea">ここに JS ファイルをドラッグ＆ドロップ</div>
+<textarea id="input"></textarea>
+<button id="minifyBtn">Minify</button>
+<a id="downloadLink" style="display:none;">Download</a>
+<pre id="output"></pre>
+
+<script type="module">
+import * as esbuild from 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.17.19/esm/browser.js';
+
+let currentFileName = 'code.js';
+
+// 初期化
+await esbuild.initialize({
+  wasmURL: 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.17.19/esbuild.wasm',
+  worker: true
+});
+
+// ドラッグ＆ドロップ
+const dropArea = document.getElementById('dropArea');
+dropArea.addEventListener('dragover', e => e.preventDefault());
+dropArea.addEventListener('drop', e => {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.name.endsWith('.js')) return alert('JSファイルを選択してください');
+  currentFileName = file.name;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('input').value = reader.result;
+  };
+  reader.readAsText(file);
+});
+
+// Minify
+async function minifyCode(code) {
+  const result = await esbuild.transform(code, {
+    minify: true,
+    loader: 'js'
+  });
+  return result.code;
+}
+
+document.getElementById('minifyBtn').addEventListener('click', async () => {
+  const code = document.getElementById('input').value;
+  const minified = await minifyCode(code);
+  document.getElementById('output').textContent = minified;
+
+  // ダウンロード用リンク生成
+  const blob = new Blob([minified], { type: 'application/javascript' });
+  const url = URL.createObjectURL(blob);
+  const a = document.getElementById('downloadLink');
+  a.href = url;
+  a.download = currentFileName; // 元ファイル名で保存
+  a.style.display = 'inline';
+  a.textContent = `Download ${currentFileName}`;
+});
+</script>
+
+</body>
+</html>
